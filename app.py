@@ -23,7 +23,6 @@ from src.config import (
     DIABETES_MAP,
     EDUCATION_MAP,
     FEATURE_COLS,
-    FEATURE_LABELS,
     FEATURE_SHORT_NAMES,
     GEN_HLTH_MAP,
     INCOME_MAP,
@@ -36,25 +35,21 @@ from src.config import (
 )
 from src.explain import explain_prediction
 from src.preprocess import validate_user_inputs
-
-# ---------------------------------------------------------------------------
-# Palette constants (minimal clinical dashboard)
-# ---------------------------------------------------------------------------
-PALETTE = {
-    "bg": "#F5F7FA",
-    "card": "#FFFFFF",
-    "border": "#E5E7EB",
-    "text": "#111827",
-    "muted": "#6B7280",
-    "accent": "#2563EB",
-    "low_bg": "#ECFDF5",
-    "low_text": "#059669",
-    "elevated_bg": "#FEF2F2",
-    "elevated_text": "#DC2626",
-    "disclaimer_bg": "#FFFBEB",
-    "disclaimer_border": "#FDE68A",
-    "disclaimer_text": "#92400E",
-}
+from src.ui import (
+    DEMO_HEADING_HTML,
+    LIFE_HEADING_HTML,
+    MED_HEADING_HTML,
+    SIDE_LOGO_SVG,
+    TEAL_PLOTLY_PALETTE,
+    apply_teal_plotly_layout,
+    build_drivers_card_html,
+    build_result_card_html,
+    build_whatif_card_html,
+    inject_theme_css,
+    render_disclaimer_strip,
+    render_header,
+    render_leaves,
+)
 
 st.set_page_config(
     page_title="CardioCheck AI",
@@ -62,136 +57,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
-
-
-def inject_custom_css() -> None:
-    """Apply clean clinical dashboard styling and sticky/mobile-first result placement."""
-    st.markdown(
-        f"""
-        <style>
-        .stApp {{
-            background-color: {PALETTE["bg"]};
-            color: {PALETTE["text"]};
-        }}
-        .block-container {{
-            padding-top: 1.5rem;
-            padding-bottom: 2.5rem;
-            max-width: 1320px;
-        }}
-        .disclaimer-strip {{
-            background-color: {PALETTE["disclaimer_bg"]};
-            border: 1px solid {PALETTE["disclaimer_border"]};
-            color: {PALETTE["disclaimer_text"]};
-            padding: 0.75rem 1rem;
-            border-radius: 8px;
-            font-size: 0.92rem;
-            font-weight: 500;
-            margin-bottom: 1rem;
-        }}
-        .clinical-card {{
-            background-color: {PALETTE["card"]};
-            border: 1px solid {PALETTE["border"]};
-            border-radius: 10px;
-            padding: 1.15rem 1.25rem;
-            margin-bottom: 1rem;
-        }}
-        .section-heading {{
-            font-size: 1.05rem;
-            font-weight: 600;
-            color: {PALETTE["text"]};
-            margin-bottom: 0.35rem;
-        }}
-        .muted-note {{
-            color: {PALETTE["muted"]};
-            font-size: 0.88rem;
-        }}
-        .badge-low {{
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            background-color: {PALETTE["low_bg"]};
-            color: {PALETTE["low_text"]};
-            border: 1px solid #A7F3D0;
-            padding: 0.35rem 0.85rem;
-            border-radius: 999px;
-            font-weight: 700;
-            font-size: 0.95rem;
-        }}
-        .badge-elevated {{
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            background-color: {PALETTE["elevated_bg"]};
-            color: {PALETTE["elevated_text"]};
-            border: 1px solid #FECACA;
-            padding: 0.35rem 0.85rem;
-            border-radius: 999px;
-            font-weight: 700;
-            font-size: 0.95rem;
-        }}
-        .prob-hero {{
-            font-size: 2.35rem;
-            font-weight: 700;
-            color: {PALETTE["text"]};
-            line-height: 1.1;
-            margin: 0.4rem 0;
-        }}
-        .factor-row {{
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0.45rem 0.65rem;
-            border-radius: 6px;
-            border: 1px solid {PALETTE["border"]};
-            margin-bottom: 0.4rem;
-            font-size: 0.9rem;
-            background: #FAFAFA;
-        }}
-        .factor-raises {{
-            color: {PALETTE["elevated_text"]};
-            font-weight: 600;
-        }}
-        .factor-lowers {{
-            color: {PALETTE["low_text"]};
-            font-weight: 600;
-        }}
-        /* Sticky result column on desktop; stack result above inputs on mobile */
-        @media (min-width: 769px) {{
-            div[data-testid="stHorizontalBlock"]:has(.sticky-result-anchor) > div:nth-child(2) {{
-                position: sticky;
-                top: 1rem;
-                align-self: flex-start;
-            }}
-        }}
-        @media (max-width: 768px) {{
-            div[data-testid="stHorizontalBlock"]:has(.sticky-result-anchor) {{
-                flex-direction: column-reverse;
-            }}
-        }}
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def render_disclaimer() -> None:
-    """Display the mandatory disclaimer near the top of every tab."""
-    st.markdown(
-        f'<div class="disclaimer-strip"><strong>Disclaimer:</strong> {MANDATORY_DISCLAIMER}</div>',
-        unsafe_allow_html=True,
-    )
-
-
-def render_meaning_callout() -> None:
-    """Explain what the score means per Section 1.1."""
-    with st.expander("What this score means (survey history vs. future diagnosis)", expanded=False):
-        st.markdown(
-            """
-            - **Self-reported survey history:** The target (`HeartDiseaseorAttack`) reflects whether a survey respondent reported ever being told they had coronary heart disease or a heart attack. The score estimates how closely your profile **resembles respondents who reported that history** — it does **not** forecast future cardiac events.
-            - **Consequence-type inputs:** Several inputs (`Stroke`, `DiffWalk`, `GenHlth`, `PhysHlth`) may partly be **consequences** of existing heart disease rather than causes.
-            - **Association, not causation:** Patterns learned by the model represent statistical associations in 2015 CDC BRFSS survey data, not causal effects.
-            """
-        )
 
 
 @st.cache_resource
@@ -213,7 +78,7 @@ def load_artifacts() -> tuple[Any, Any, dict[str, Any]] | None:
 
 @st.cache_data
 def load_eda_dataframe(csv_path: str = str(DATA_PATH)) -> pd.DataFrame | None:
-    """Load the BRFSS 2015 CSV for Tab 2 EDA, returning None if missing."""
+    """Load the BRFSS 2015 CSV for Insights EDA, returning None if missing."""
     path = Path(csv_path)
     if not path.exists():
         return None
@@ -225,18 +90,18 @@ def render_missing_models_message() -> None:
     st.warning("Model artifacts are not yet available.")
     st.markdown(
         f"""
-        <div class="clinical-card">
-            <div class="section-heading">Setup Required</div>
-            <p class="muted-note">
+        <div class="card" style="margin-top:14px">
+            <h2>Setup required</h2>
+            <p class="muted" style="margin-top:6px">
                 Expected artifacts were not found in <code>{METRICS_PATH.parent}</code>:
             </p>
-            <ul>
+            <ul style="font-size:14px;line-height:1.6;color:#0B3F46">
                 <li><code>models/heart_disease_pipeline.joblib</code></li>
                 <li><code>models/heart_disease_base_pipeline.joblib</code></li>
                 <li><code>models/metrics.json</code></li>
             </ul>
-            <p>To generate them:</p>
-            <ol>
+            <p style="font-size:14px;color:#0B3F46;font-weight:700;margin-bottom:4px">To generate them:</p>
+            <ol style="font-size:14px;line-height:1.6;color:#0B3F46">
                 <li>Place <code>heart_disease_health_indicators_BRFSS2015.csv</code> inside <code>data/</code>.</li>
                 <li>Run <code>python -m src.train_model</code> from the project root.</li>
                 <li>Refresh this app.</li>
@@ -248,25 +113,44 @@ def render_missing_models_message() -> None:
 
 
 def init_profile_state() -> None:
-    """Initialize Streamlit session state keys for all 21 inputs."""
-    if "profile_initialized" not in st.session_state:
-        for key, val in DEFAULT_PROFILE.items():
+    """Initialize and restore Streamlit session state keys across tab switches."""
+    st.session_state.setdefault("active_tab", "predictor")
+    st.session_state.setdefault("saved_profile", dict(DEFAULT_PROFILE))
+    st.session_state.setdefault(
+        "saved_bmi_ui",
+        {
+            "bmi_mode_toggle": "Enter directly",
+            "bmi_unit_system": "Metric (cm / kg)",
+            "height_cm": 170.0,
+            "weight_kg": 68.0,
+            "height_ft": 5,
+            "height_in": 7.0,
+            "weight_lbs": 150.0,
+        },
+    )
+
+    for key, val in st.session_state["saved_profile"].items():
+        if f"inp_{key}" not in st.session_state:
             st.session_state[f"inp_{key}"] = val
-        st.session_state["bmi_mode"] = "Direct entry"
-        st.session_state["height_cm"] = 170.0
-        st.session_state["weight_kg"] = 68.0
-        st.session_state["height_ft"] = 5
-        st.session_state["height_in"] = 7.0
-        st.session_state["weight_lbs"] = 150.0
-        st.session_state["profile_initialized"] = True
+
+    for ui_key, ui_val in st.session_state["saved_bmi_ui"].items():
+        if ui_key not in st.session_state:
+            st.session_state[ui_key] = ui_val
 
 
 def apply_sample_profile(profile_key: str) -> None:
     """Load either the lower-risk or higher-risk sample profile into session state."""
-    profile = SAMPLE_PROFILES[profile_key]
+    profile = dict(SAMPLE_PROFILES[profile_key])
+    st.session_state["saved_profile"] = profile
     for key, val in profile.items():
         st.session_state[f"inp_{key}"] = val
-    st.session_state["bmi_mode"] = "Direct entry"
+    st.session_state["bmi_mode_toggle"] = "Enter directly"
+    st.session_state["saved_bmi_ui"]["bmi_mode_toggle"] = "Enter directly"
+
+
+def set_active_tab(tab_name: str) -> None:
+    """Switch active sidebar section."""
+    st.session_state["active_tab"] = tab_name
 
 
 def compute_what_if_shifts(
@@ -280,19 +164,19 @@ def compute_what_if_shifts(
 
     current_bmi = float(row["BMI"])
     if current_bmi > 18.0:
-        for delta in (3.0, 5.0):
-            target_bmi = round(max(12.0, current_bmi - delta), 1)
-            if target_bmi < current_bmi:
-                scenarios.append(("BMI", f"BMI lower by {current_bmi - target_bmi:.0f} points (to {target_bmi:.1f})", target_bmi))
+        target_bmi = round(max(12.0, current_bmi - 4.0), 1)
+        if target_bmi < current_bmi:
+            diff_bmi = current_bmi - target_bmi
+            scenarios.append(("BMI", f"BMI {diff_bmi:.0f} points lower", target_bmi))
 
     if int(row["PhysActivity"]) == 0:
-        scenarios.append(("PhysActivity", "Regular physical activity in past 30 days (Yes)", 1.0))
+        scenarios.append(("PhysActivity", "Any physical activity", 1.0))
     if int(row["Fruits"]) == 0:
-        scenarios.append(("Fruits", "Daily fruit intake (Yes)", 1.0))
+        scenarios.append(("Fruits", "Fruit every day", 1.0))
     if int(row["Veggies"]) == 0:
-        scenarios.append(("Veggies", "Daily vegetable intake (Yes)", 1.0))
+        scenarios.append(("Veggies", "Vegetables every day", 1.0))
     if int(row["HvyAlcoholConsump"]) == 1:
-        scenarios.append(("HvyAlcoholConsump", "Not a heavy drinker (No)", 0.0))
+        scenarios.append(("HvyAlcoholConsump", "Not a heavy drinker", 0.0))
 
     results: list[dict[str, Any]] = []
     for col, description, new_val in scenarios:
@@ -311,46 +195,53 @@ def compute_what_if_shifts(
     return results
 
 
-def build_gauge_chart(prob_pct: float, threshold_pct: float, is_elevated: bool) -> go.Figure:
-    """Create a minimal Plotly gauge showing calibrated probability and threshold marker."""
-    bar_color = PALETTE["elevated_text"] if is_elevated else PALETTE["low_text"]
-    fig = go.Figure(
-        go.Indicator(
-            mode="gauge+number",
-            value=prob_pct,
-            number={"suffix": "%", "valueformat": ".1f", "font": {"size": 28, "color": PALETTE["text"]}},
-            gauge={
-                "axis": {"range": [0, 100], "tickwidth": 1, "tickcolor": PALETTE["muted"]},
-                "bar": {"color": bar_color, "thickness": 0.32},
-                "bgcolor": "#F3F4F6",
-                "borderwidth": 1,
-                "bordercolor": PALETTE["border"],
-                "steps": [
-                    {"range": [0, threshold_pct], "color": "#ECFDF5"},
-                    {"range": [threshold_pct, 100], "color": "#FEF2F2"},
-                ],
-                "threshold": {
-                    "line": {"color": PALETTE["accent"], "width": 3},
-                    "thickness": 0.85,
-                    "value": threshold_pct,
-                },
-            },
+def _render_select_row(col: str, label: str, options_map: dict[int, str]) -> int:
+    """Render a single styled row with question text on the left and a selectbox on the right."""
+    with st.container(key=f"row_{col}"):
+        st.markdown(f'<span class="q">{label}</span>', unsafe_allow_html=True)
+        return st.selectbox(
+            label,
+            options=list(options_map.keys()),
+            format_func=lambda k: options_map[k],
+            key=f"inp_{col}",
+            label_visibility="collapsed",
         )
-    )
-    fig.update_layout(
-        height=210,
-        margin=dict(l=20, r=20, t=20, b=10),
-        paper_bgcolor="rgba(0,0,0,0)",
-        font={"color": PALETTE["text"]},
-    )
-    return fig
+
+
+def _render_yes_no_row(col: str, label: str) -> int:
+    """Render a single styled row with question text on the left and Yes/No segmented pill on the right."""
+    with st.container(key=f"row_{col}"):
+        st.markdown(f'<span class="q">{label}</span>', unsafe_allow_html=True)
+        return st.radio(
+            label,
+            options=[1, 0],
+            format_func=lambda k: YES_NO_MAP[k],
+            horizontal=True,
+            key=f"inp_{col}",
+            label_visibility="collapsed",
+        )
+
+
+def _render_slider_row(col: str, label: str) -> int:
+    """Render a single styled row with question text on the left and teal slider + bold value on the right."""
+    with st.container(key=f"row_{col}"):
+        st.markdown(f'<span class="q">{label}</span>', unsafe_allow_html=True)
+        with st.container(key=f"sl_{col}"):
+            val = st.slider(
+                label,
+                min_value=0,
+                max_value=30,
+                step=1,
+                key=f"inp_{col}",
+                label_visibility="collapsed",
+            )
+            st.markdown(f'<b class="cc-sl-val">{val}</b>', unsafe_allow_html=True)
+            return int(val)
 
 
 def render_predictor_tab(artifacts: tuple[Any, Any, dict[str, Any]] | None) -> None:
-    """Render Tab 1: Risk Predictor."""
-    render_disclaimer()
-    render_meaning_callout()
-
+    """Render Tab 1: Predictor matching teal_reference.html."""
+    render_disclaimer_strip(MANDATORY_DISCLAIMER)
     init_profile_state()
 
     if artifacts is None:
@@ -361,340 +252,241 @@ def render_predictor_tab(artifacts: tuple[Any, Any, dict[str, Any]] | None) -> N
     threshold = float(metrics["threshold"])
     dataset_prev = float(metrics["dataset"]["prevalence"])
 
-    col_inputs, col_result = st.columns([1.35, 1.0], gap="large")
-
-    with col_inputs:
-        st.markdown('<div class="section-heading">Quick Sample Profiles</div>', unsafe_allow_html=True)
-        btn_c1, btn_c2, _ = st.columns([1, 1, 1.2])
-        with btn_c1:
+    # Teal quick-action banner
+    with st.container(key="cc_banner"):
+        st.markdown("Answer 21 quick questions. Nothing is saved.")
+        with st.container(key="cc_banner_btns"):
             st.button(
-                "Load Lower-Risk Sample",
-                use_container_width=True,
+                "Load lower-risk example",
+                key="btn_low_sample",
                 on_click=apply_sample_profile,
                 args=("lower_risk",),
             )
-        with btn_c2:
             st.button(
-                "Load Higher-Risk Sample",
-                use_container_width=True,
+                "Load higher-risk example",
+                key="btn_high_sample",
                 on_click=apply_sample_profile,
                 args=("higher_risk",),
             )
 
-        # 1. Demographics and Body Metrics
-        with st.container(border=True):
-            st.markdown("### 1. Demographics and Body Metrics")
-            d1, d2 = st.columns(2)
-            with d1:
-                age_val = st.selectbox(
-                    FEATURE_LABELS["Age"],
-                    options=list(AGE_MAP.keys()),
-                    format_func=lambda k: AGE_MAP[k],
-                    key="inp_Age",
-                )
-                edu_val = st.selectbox(
-                    FEATURE_LABELS["Education"],
-                    options=list(EDUCATION_MAP.keys()),
-                    format_func=lambda k: EDUCATION_MAP[k],
-                    key="inp_Education",
-                )
-            with d2:
-                sex_val = st.selectbox(
-                    FEATURE_LABELS["Sex"],
-                    options=list(SEX_MAP.keys()),
-                    format_func=lambda k: SEX_MAP[k],
-                    key="inp_Sex",
-                )
-                inc_val = st.selectbox(
-                    FEATURE_LABELS["Income"],
-                    options=list(INCOME_MAP.keys()),
-                    format_func=lambda k: INCOME_MAP[k],
-                    key="inp_Income",
-                )
+    # Two-column grid: left input cards, right sticky result column
+    with st.container(key="cc_grid"):
+        with st.container(key="cc_lstack"):
+            # Card 1: Demographics and body metrics
+            with st.container(key="card_demo"):
+                st.markdown(DEMO_HEADING_HTML, unsafe_allow_html=True)
+                age_val = _render_select_row("Age", "Age group", AGE_MAP)
+                sex_val = _render_select_row("Sex", "Sex", SEX_MAP)
+                edu_val = _render_select_row("Education", "Education", EDUCATION_MAP)
+                inc_val = _render_select_row("Income", "Household income", INCOME_MAP)
 
-            bmi_mode = st.radio(
-                "BMI Input Method",
-                options=["Direct entry", "Metric calculator (cm / kg)", "Imperial calculator (ft/in / lbs)"],
-                horizontal=True,
-                key="bmi_mode",
-            )
-            if bmi_mode == "Direct entry":
-                bmi_val = st.number_input(
-                    FEATURE_LABELS["BMI"],
-                    step=0.5,
-                    format="%.1f",
-                    key="inp_BMI",
-                    help="Allowed range: 12 to 98. Values outside 15–60 trigger an extreme-value warning.",
-                )
-            elif bmi_mode == "Metric calculator (cm / kg)":
-                bc1, bc2 = st.columns(2)
-                with bc1:
-                    h_cm = st.number_input("Height (cm)", min_value=50.0, max_value=260.0, step=1.0, key="height_cm")
-                with bc2:
-                    w_kg = st.number_input("Weight (kg)", min_value=20.0, max_value=350.0, step=0.5, key="weight_kg")
-                bmi_val = round(w_kg / ((h_cm / 100.0) ** 2), 1)
-                st.caption(f"Calculated BMI: **{bmi_val:.1f}**")
-            else:
-                bc1, bc2, bc3 = st.columns(3)
-                with bc1:
-                    h_ft = st.number_input("Height (ft)", min_value=2, max_value=8, step=1, key="height_ft")
-                with bc2:
-                    h_in = st.number_input("Height (in)", min_value=0.0, max_value=11.9, step=0.5, key="height_in")
-                with bc3:
-                    w_lbs = st.number_input("Weight (lbs)", min_value=50.0, max_value=750.0, step=1.0, key="weight_lbs")
-                total_in = max(1.0, (h_ft * 12.0) + h_in)
-                bmi_val = round((w_lbs / (total_in ** 2)) * 703.0, 1)
-                st.caption(f"Calculated BMI: **{bmi_val:.1f}**")
+                # BMI row matching reference: label + Calculate/Enter directly seg + numeric box
+                with st.container(key="row_BMI"):
+                    st.markdown(
+                        '<span class="q">BMI<br><small>Calculator or direct entry</small></span>',
+                        unsafe_allow_html=True,
+                    )
+                    bmi_mode = st.radio(
+                        "BMI input method",
+                        options=["Calculate", "Enter directly"],
+                        horizontal=True,
+                        key="bmi_mode_toggle",
+                        label_visibility="collapsed",
+                    )
+                    if bmi_mode == "Enter directly":
+                        bmi_val = float(
+                            st.number_input(
+                                "BMI",
+                                step=0.5,
+                                format="%.1f",
+                                key="inp_BMI",
+                                label_visibility="collapsed",
+                            )
+                        )
+                    else:
+                        if st.session_state["bmi_unit_system"] == "Metric (cm / kg)":
+                            h_cm_cur = float(st.session_state["height_cm"])
+                            w_kg_cur = float(st.session_state["weight_kg"])
+                            bmi_preview = round(w_kg_cur / ((max(1.0, h_cm_cur) / 100.0) ** 2), 1)
+                        else:
+                            h_in_cur = max(
+                                1.0,
+                                (int(st.session_state["height_ft"]) * 12.0) + float(st.session_state["height_in"]),
+                            )
+                            w_lbs_cur = float(st.session_state["weight_lbs"])
+                            bmi_preview = round((w_lbs_cur / (h_in_cur**2)) * 703.0, 1)
+                        bmi_val = bmi_preview
+                        st.markdown(
+                            f'<div class="cc-num-readonly">{bmi_preview:.1f}</div>',
+                            unsafe_allow_html=True,
+                        )
 
-            if BMI_WARN_RANGE[0] <= bmi_val <= BMI_WARN_RANGE[1]:
-                pass
-            elif 12.0 <= bmi_val <= 98.0:
-                st.warning(
-                    f"BMI ({bmi_val:.1f}) is outside the typical range ({BMI_WARN_RANGE[0]:.0f}–{BMI_WARN_RANGE[1]:.0f}). "
-                    "Please verify your entry."
-                )
+                if bmi_mode == "Calculate":
+                    with st.container(key="bmi_calc_box"):
+                        unit_sys = st.radio(
+                            "BMI unit system",
+                            options=["Metric (cm / kg)", "Imperial (ft/in / lbs)"],
+                            horizontal=True,
+                            key="bmi_unit_system",
+                            label_visibility="collapsed",
+                        )
+                        if unit_sys == "Metric (cm / kg)":
+                            bc1, bc2 = st.columns(2)
+                            with bc1:
+                                h_cm = st.number_input(
+                                    "Height (cm)", min_value=50.0, max_value=260.0, step=1.0, key="height_cm"
+                                )
+                            with bc2:
+                                w_kg = st.number_input(
+                                    "Weight (kg)", min_value=20.0, max_value=350.0, step=0.5, key="weight_kg"
+                                )
+                            bmi_val = round(w_kg / ((h_cm / 100.0) ** 2), 1)
+                        else:
+                            bc1, bc2, bc3 = st.columns(3)
+                            with bc1:
+                                h_ft = st.number_input("Height (ft)", min_value=2, max_value=8, step=1, key="height_ft")
+                            with bc2:
+                                h_in = st.number_input(
+                                    "Height (in)", min_value=0.0, max_value=11.9, step=0.5, key="height_in"
+                                )
+                            with bc3:
+                                w_lbs = st.number_input(
+                                    "Weight (lbs)", min_value=50.0, max_value=750.0, step=1.0, key="weight_lbs"
+                                )
+                            total_in = max(1.0, (h_ft * 12.0) + h_in)
+                            bmi_val = round((w_lbs / (total_in**2)) * 703.0, 1)
 
-        # 2. Medical History
-        with st.container(border=True):
-            st.markdown("### 2. Medical History")
-            m1, m2 = st.columns(2)
-            with m1:
-                high_bp = st.selectbox(
-                    FEATURE_LABELS["HighBP"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_HighBP",
-                )
-                high_chol = st.selectbox(
-                    FEATURE_LABELS["HighChol"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_HighChol",
-                )
-                chol_check = st.selectbox(
-                    FEATURE_LABELS["CholCheck"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_CholCheck",
-                    help="Whether your cholesterol was tested in the past 5 years (not your lab result).",
-                )
-                diabetes = st.selectbox(
-                    FEATURE_LABELS["Diabetes"],
-                    options=list(DIABETES_MAP.keys()),
-                    format_func=lambda k: DIABETES_MAP[k],
-                    key="inp_Diabetes",
-                )
-            with m2:
-                stroke = st.selectbox(
-                    FEATURE_LABELS["Stroke"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_Stroke",
-                )
-                gen_hlth = st.selectbox(
-                    FEATURE_LABELS["GenHlth"],
-                    options=list(GEN_HLTH_MAP.keys()),
-                    format_func=lambda k: GEN_HLTH_MAP[k],
-                    key="inp_GenHlth",
-                )
-                diff_walk = st.selectbox(
-                    FEATURE_LABELS["DiffWalk"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_DiffWalk",
-                )
+                if not (BMI_WARN_RANGE[0] <= bmi_val <= BMI_WARN_RANGE[1]) and (12.0 <= bmi_val <= 98.0):
+                    st.warning(
+                        f"BMI ({bmi_val:.1f}) is outside the typical range ({BMI_WARN_RANGE[0]:.0f}–{BMI_WARN_RANGE[1]:.0f}). "
+                        "Please verify your entry."
+                    )
 
-        # 3. Daily Lifestyle and Access
-        with st.container(border=True):
-            st.markdown("### 3. Daily Lifestyle and Access")
-            l1, l2 = st.columns(2)
-            with l1:
-                smoker = st.selectbox(
-                    FEATURE_LABELS["Smoker"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_Smoker",
-                )
-                phys_act = st.selectbox(
-                    FEATURE_LABELS["PhysActivity"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_PhysActivity",
-                )
-                fruits = st.selectbox(
-                    FEATURE_LABELS["Fruits"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_Fruits",
-                )
-                veggies = st.selectbox(
-                    FEATURE_LABELS["Veggies"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_Veggies",
-                )
-                heavy_alc = st.selectbox(
-                    FEATURE_LABELS["HvyAlcoholConsump"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_HvyAlcoholConsump",
-                )
-            with l2:
-                ment_hlth = st.slider(
-                    FEATURE_LABELS["MentHlth"],
-                    min_value=0,
-                    max_value=30,
-                    step=1,
-                    key="inp_MentHlth",
-                )
-                phys_hlth = st.slider(
-                    FEATURE_LABELS["PhysHlth"],
-                    min_value=0,
-                    max_value=30,
-                    step=1,
-                    key="inp_PhysHlth",
-                )
-                any_hc = st.selectbox(
-                    FEATURE_LABELS["AnyHealthcare"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_AnyHealthcare",
-                )
-                no_doc = st.selectbox(
-                    FEATURE_LABELS["NoDocbcCost"],
-                    options=[0, 1],
-                    format_func=lambda k: YES_NO_MAP[k],
-                    key="inp_NoDocbcCost",
-                )
+            # Card 2: Medical history
+            with st.container(key="card_med"):
+                st.markdown(MED_HEADING_HTML, unsafe_allow_html=True)
+                high_bp = _render_yes_no_row("HighBP", "Ever told you have high blood pressure?")
+                high_chol = _render_yes_no_row("HighChol", "Ever told you have high cholesterol?")
+                chol_check = _render_yes_no_row("CholCheck", "Cholesterol checked in the last 5 years?")
+                diabetes = _render_select_row("Diabetes", "Diabetes status", DIABETES_MAP)
+                stroke = _render_yes_no_row("Stroke", "Ever had a stroke?")
+                gen_hlth = _render_select_row("GenHlth", "General health", GEN_HLTH_MAP)
+                diff_walk = _render_yes_no_row("DiffWalk", "Serious difficulty walking or climbing stairs?")
 
-    raw_inputs = {
-        "HighBP": high_bp,
-        "HighChol": high_chol,
-        "CholCheck": chol_check,
-        "BMI": bmi_val,
-        "Smoker": smoker,
-        "Stroke": stroke,
-        "Diabetes": diabetes,
-        "PhysActivity": phys_act,
-        "Fruits": fruits,
-        "Veggies": veggies,
-        "HvyAlcoholConsump": heavy_alc,
-        "AnyHealthcare": any_hc,
-        "NoDocbcCost": no_doc,
-        "GenHlth": gen_hlth,
-        "MentHlth": ment_hlth,
-        "PhysHlth": phys_hlth,
-        "DiffWalk": diff_walk,
-        "Sex": sex_val,
-        "Age": age_val,
-        "Education": edu_val,
-        "Income": inc_val,
-    }
+            # Card 3: Daily lifestyle and access
+            with st.container(key="card_life"):
+                st.markdown(LIFE_HEADING_HTML, unsafe_allow_html=True)
+                smoker = _render_yes_no_row("Smoker", "Smoked at least 100 cigarettes in your life?")
+                phys_act = _render_yes_no_row("PhysActivity", "Any physical activity in the past 30 days?")
+                fruits = _render_yes_no_row("Fruits", "Eat fruit at least once a day?")
+                veggies = _render_yes_no_row("Veggies", "Eat vegetables at least once a day?")
+                heavy_alc = _render_yes_no_row("HvyAlcoholConsump", "Heavy drinker?")
+                ment_hlth = _render_slider_row("MentHlth", "Days of poor mental health (past 30)")
+                phys_hlth = _render_slider_row("PhysHlth", "Days of poor physical health (past 30)")
+                any_hc = _render_yes_no_row("AnyHealthcare", "Have any health coverage?")
+                no_doc = _render_yes_no_row("NoDocbcCost", "Skipped a doctor visit because of cost?")
 
-    input_df, input_errors = validate_user_inputs(raw_inputs)
+        raw_inputs = {
+            "HighBP": high_bp,
+            "HighChol": high_chol,
+            "CholCheck": chol_check,
+            "BMI": bmi_val,
+            "Smoker": smoker,
+            "Stroke": stroke,
+            "Diabetes": diabetes,
+            "PhysActivity": phys_act,
+            "Fruits": fruits,
+            "Veggies": veggies,
+            "HvyAlcoholConsump": heavy_alc,
+            "AnyHealthcare": any_hc,
+            "NoDocbcCost": no_doc,
+            "GenHlth": gen_hlth,
+            "MentHlth": ment_hlth,
+            "PhysHlth": phys_hlth,
+            "DiffWalk": diff_walk,
+            "Sex": sex_val,
+            "Age": age_val,
+            "Education": edu_val,
+            "Income": inc_val,
+        }
 
-    with col_result:
-        st.markdown('<span class="sticky-result-anchor"></span>', unsafe_allow_html=True)
-        with st.container(border=True):
-            st.markdown("### Screening Estimate")
+        st.session_state["saved_profile"] = dict(raw_inputs)
+        st.session_state["saved_bmi_ui"]["bmi_mode_toggle"] = bmi_mode
+        for _k in ("bmi_unit_system", "height_cm", "weight_kg", "height_ft", "height_in", "weight_lbs"):
+            if _k in st.session_state:
+                st.session_state["saved_bmi_ui"][_k] = st.session_state[_k]
 
+        input_df, input_errors = validate_user_inputs(raw_inputs)
+
+        # Sticky right column
+        with st.container(key="cc_rside"):
             if input_errors or input_df is None:
-                for err in input_errors:
-                    st.error(err)
+                with st.container(key="card_result"):
+                    st.markdown("<h2>Your result</h2>", unsafe_allow_html=True)
+                    for err in input_errors:
+                        st.error(err)
                 return
 
             prob = float(cal_pipeline.predict_proba(input_df)[0, 1])
-            prob_pct = prob * 100.0
-            threshold_pct = threshold * 100.0
-            prev_pct = dataset_prev * 100.0
-            ratio = prob / dataset_prev if dataset_prev > 0 else 0.0
-            is_elevated = prob >= threshold
 
-            if is_elevated:
-                st.markdown('<span class="badge-elevated">&#9888; Elevated</span>', unsafe_allow_html=True)
-            else:
-                st.markdown('<span class="badge-low">&#10003; Low</span>', unsafe_allow_html=True)
-
-            st.markdown(f'<div class="prob-hero">{prob_pct:.1f}%</div>', unsafe_allow_html=True)
-            st.caption(
-                f"Estimated resemblance to respondents reporting heart disease/attack history. "
-                f"Elevated means above the screening threshold of **{threshold_pct:.1f}%**, "
-                f"tuned to catch most true cases."
-            )
-
-            st.plotly_chart(
-                build_gauge_chart(prob_pct, threshold_pct, is_elevated),
-                use_container_width=True,
-                config={"displayModeBar": False},
-            )
-
-            st.info(
-                f"**Dataset average:** {prev_pct:.1f}% &nbsp;|&nbsp; "
-                f"**Relative to average:** {ratio:.2f}× dataset average"
-            )
-
-            st.markdown("#### Top Factors Driving This Score")
-            st.caption("Ranked by magnitude on the uncalibrated model scale (direction only).")
-            factors = explain_prediction(base_pipeline, input_df, top_k=4)
-            for fac in factors:
-                if fac["direction"] == "raises":
-                    dir_html = '<span class="factor-raises">&#9650; Raises score</span>'
-                else:
-                    dir_html = '<span class="factor-lowers">&#9660; Lowers score</span>'
+            with st.container(key="card_result"):
                 st.markdown(
-                    f'<div class="factor-row"><span>{fac["label"]}</span>{dir_html}</div>',
+                    build_result_card_html(
+                        prob=prob,
+                        threshold=threshold,
+                        dataset_prev=dataset_prev,
+                        subtitle_tag="Calibrated model",
+                    ),
                     unsafe_allow_html=True,
                 )
 
-            st.markdown("#### What could shift this?")
-            st.caption("Modifiable lifestyle factors only (associations in survey data, not causal forecasts).")
-            shifts = compute_what_if_shifts(cal_pipeline, input_df, prob)
-            lower_shifts = [s for s in shifts if s["diff_pp"] > 0.05]
-            if lower_shifts:
-                for item in lower_shifts:
-                    st.markdown(
-                        f"- **{item['description']}**: In this dataset, profiles with this habit tend to score "
-                        f"**{item['diff_pp']:.1f} points lower** (to {item['new_prob'] * 100:.1f}%). "
-                        f"*This is an association, not a prediction of what would happen to you.*"
-                    )
-            elif shifts:
-                st.markdown(
-                    "Modifying the remaining tracked lifestyle inputs produced minimal (<0.1 percentage point) change "
-                    "for this specific profile."
-                )
-            else:
-                st.markdown("All tracked modifiable lifestyle habits are already set to their lower-risk categories.")
+            factors = explain_prediction(base_pipeline, input_df, top_k=4)
+            with st.container(key="card_drivers"):
+                st.markdown(build_drivers_card_html(factors), unsafe_allow_html=True)
 
-        with st.expander("General Preventive Health Information (separate from model output)", expanded=False):
-            st.markdown(
-                """
-                General evidence-based cardiovascular wellness habits recommended by public health bodies:
-                - Aim for regular moderate aerobic activity (e.g., 150 minutes per week) as cleared by a clinician.
-                - Eat a balanced diet rich in fruits, vegetables, whole grains, and limited ultra-processed foods.
-                - Monitor blood pressure, cholesterol, and blood glucose during routine checkups.
-                - Seek medical evaluation promptly for chest discomfort, shortness of breath, or unexplained fatigue.
-                """
-            )
+            shifts = compute_what_if_shifts(cal_pipeline, input_df, prob)
+            with st.container(key="card_whatif"):
+                st.markdown(build_whatif_card_html(shifts), unsafe_allow_html=True)
+
+            with st.expander("About this score & preventive health notes", expanded=False):
+                st.markdown(
+                    """
+                    - **Survey history, not prognosis:** The model estimates how closely a profile resembles 2015 CDC BRFSS respondents who reported coronary heart disease or a heart attack.
+                    - **Consequence inputs:** `Stroke`, `DiffWalk`, `GenHlth`, and `PhysHlth` may partly reflect existing heart disease rather than causes.
+                    - **General wellness (separate from model output):** Regular moderate aerobic activity, a fruit- and vegetable-rich diet, routine blood pressure/cholesterol/glucose checks, and prompt clinical care for chest discomfort or shortness of breath support cardiovascular health.
+                    """
+                )
 
 
 def render_eda_tab() -> None:
-    """Render Tab 2: Dataset Insights (EDA)."""
-    render_disclaimer()
-    render_meaning_callout()
+    """Render Tab 2: Dataset Insights (EDA) in matching teal card styling."""
+    render_disclaimer_strip(MANDATORY_DISCLAIMER)
 
     df = load_eda_dataframe()
     if df is None:
         st.info(
             f"Dataset CSV not found at `{DATA_PATH}`. "
             "Place `heart_disease_health_indicators_BRFSS2015.csv` in `data/` to view Dataset Insights. "
-            "Tabs 1 and 3 remain fully functional."
+            "Predictor and Evaluation remain fully functional."
         )
         return
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Survey Respondents", f"{len(df):,}")
-    c2.metric("Reported History Rate", f"{df[TARGET_COL].mean() * 100:.2f}%")
-    c3.metric("Exact Duplicate Rows", f"{int(df.duplicated().sum()):,}")
+    with st.container(key="cc_grid3_kpis"):
+        st.markdown(
+            f'<div class="cc-metric-card"><div class="cc-metric-label">Survey respondents</div>'
+            f'<div class="cc-metric-value">{len(df):,}</div></div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div class="cc-metric-card"><div class="cc-metric-label">Reported history rate</div>'
+            f'<div class="cc-metric-value">{df[TARGET_COL].mean() * 100:.2f}%</div></div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div class="cc-metric-card"><div class="cc-metric-label">Exact duplicate rows</div>'
+            f'<div class="cc-metric-value">{int(df.duplicated().sum()):,}</div></div>',
+            unsafe_allow_html=True,
+        )
 
     # Chart 1: Prevalence by age group
     age_df = (
@@ -709,19 +501,19 @@ def render_eda_tab() -> None:
         age_df,
         x="AgeLabel",
         y="PrevalencePct",
-        title="Reported Heart Disease / Attack Prevalence by Age Group",
-        labels={"AgeLabel": "Age Group", "PrevalencePct": "Prevalence (%)"},
-        color_discrete_sequence=[PALETTE["accent"]],
+        title="Reported heart disease / attack prevalence by age group",
+        labels={"AgeLabel": "Age group", "PrevalencePct": "Prevalence (%)"},
+        color_discrete_sequence=[TEAL_PLOTLY_PALETTE[3]],
     )
-    fig_age.update_layout(plot_bgcolor="white", paper_bgcolor="white", height=360)
+    apply_teal_plotly_layout(fig_age, height=340)
 
-    # Chart 2: BMI distribution by outcome (exact pre-binned percentages across all rows)
+    # Chart 2: BMI distribution by outcome
     bins = np.arange(12, 62, 1)
     bin_centers = (bins[:-1] + bins[1:]) / 2.0
     fig_bmi = go.Figure()
     for outcome_val, label, color in [
-        (0, "No reported history", PALETTE["low_text"]),
-        (1, "Reported history", PALETTE["elevated_text"]),
+        (0, "No reported history", TEAL_PLOTLY_PALETTE[1]),
+        (1, "Reported history", TEAL_PLOTLY_PALETTE[4]),
     ]:
         vals = df.loc[df[TARGET_COL] == outcome_val, "BMI"].dropna().to_numpy()
         counts, _ = np.histogram(vals, bins=bins)
@@ -732,26 +524,24 @@ def render_eda_tab() -> None:
                 y=pcts,
                 name=label,
                 marker_color=color,
-                opacity=0.6,
+                opacity=0.72,
             )
         )
     fig_bmi.update_layout(
         barmode="overlay",
-        title="BMI Distribution by Heart Disease History (% of group)",
+        title="BMI distribution by heart disease history (% of group)",
         xaxis_title="Body Mass Index (BMI)",
-        yaxis_title="Percentage of Respondents (%)",
-        plot_bgcolor="white",
-        paper_bgcolor="white",
-        height=360,
+        yaxis_title="Percentage of respondents (%)",
     )
+    apply_teal_plotly_layout(fig_bmi, height=340)
 
-    r1_c1, r1_c2 = st.columns(2)
-    with r1_c1:
-        st.plotly_chart(fig_age, use_container_width=True)
-    with r1_c2:
-        st.plotly_chart(fig_bmi, use_container_width=True)
+    with st.container(key="cc_grid2_eda1"):
+        with st.container(key="eda_card_age"):
+            st.plotly_chart(fig_age, use_container_width=True, theme=None, config={"displayModeBar": False})
+        with st.container(key="eda_card_bmi"):
+            st.plotly_chart(fig_bmi, use_container_width=True, theme=None, config={"displayModeBar": False})
 
-    # Chart 3: Prevalence by Smoker vs Non-smoker, and by General Health Rating
+    # Chart 3: Smoking & General health
     smoker_df = (
         df.groupby("Smoker", as_index=False)[TARGET_COL]
         .mean()
@@ -764,15 +554,16 @@ def render_eda_tab() -> None:
         smoker_df,
         x="Status",
         y="PrevalencePct",
-        title="Prevalence by Lifetime Smoking Status",
-        labels={"Status": "Smoking History", "PrevalencePct": "Prevalence (%)"},
+        title="Prevalence by lifetime smoking status",
+        labels={"Status": "Smoking history", "PrevalencePct": "Prevalence (%)"},
         color="Status",
         color_discrete_map={
-            "Never smoked 100+ cigarettes": PALETTE["low_text"],
-            "Smoked 100+ cigarettes": PALETTE["elevated_text"],
+            "Never smoked 100+ cigarettes": TEAL_PLOTLY_PALETTE[2],
+            "Smoked 100+ cigarettes": TEAL_PLOTLY_PALETTE[4],
         },
     )
-    fig_smoker.update_layout(showlegend=False, plot_bgcolor="white", paper_bgcolor="white", height=360)
+    fig_smoker.update_layout(showlegend=False)
+    apply_teal_plotly_layout(fig_smoker, height=340)
 
     gh_df = (
         df.groupby("GenHlth", as_index=False)[TARGET_COL]
@@ -786,39 +577,49 @@ def render_eda_tab() -> None:
         gh_df,
         x="Rating",
         y="PrevalencePct",
-        title="Prevalence by Self-Rated General Health",
-        labels={"Rating": "General Health Rating", "PrevalencePct": "Prevalence (%)"},
-        color_discrete_sequence=[PALETTE["accent"]],
+        title="Prevalence by self-rated general health",
+        labels={"Rating": "General health rating", "PrevalencePct": "Prevalence (%)"},
+        color="Rating",
+        color_discrete_sequence=TEAL_PLOTLY_PALETTE,
     )
-    fig_gh.update_layout(plot_bgcolor="white", paper_bgcolor="white", height=360)
+    fig_gh.update_layout(showlegend=False)
+    apply_teal_plotly_layout(fig_gh, height=340)
 
-    r2_c1, r2_c2 = st.columns(2)
-    with r2_c1:
-        st.plotly_chart(fig_smoker, use_container_width=True)
-    with r2_c2:
-        st.plotly_chart(fig_gh, use_container_width=True)
+    with st.container(key="cc_grid2_eda2"):
+        with st.container(key="eda_card_smoker"):
+            st.plotly_chart(fig_smoker, use_container_width=True, theme=None, config={"displayModeBar": False})
+        with st.container(key="eda_card_gh"):
+            st.plotly_chart(fig_gh, use_container_width=True, theme=None, config={"displayModeBar": False})
 
-    # Chart 4: Feature Correlation Heatmap
+    # Chart 4: Feature Correlation Heatmap (teal scale)
     corr = df[[TARGET_COL] + FEATURE_COLS].corr()
     labels = ["HeartDiseaseorAttack"] + [FEATURE_SHORT_NAMES.get(c, c) for c in FEATURE_COLS]
     fig_corr = px.imshow(
         corr.values,
         x=labels,
         y=labels,
-        color_continuous_scale="RdBu_r",
+        color_continuous_scale=[
+            [0.0, TEAL_PLOTLY_PALETTE[0]],
+            [0.35, "#FFFFFF"],
+            [0.6, TEAL_PLOTLY_PALETTE[2]],
+            [0.8, TEAL_PLOTLY_PALETTE[3]],
+            [1.0, TEAL_PLOTLY_PALETTE[4]],
+        ],
         zmin=-0.5,
         zmax=0.5,
-        title="Feature Correlation Heatmap (Pearson r)",
+        title="Feature correlation heatmap (Pearson r)",
         aspect="auto",
     )
-    fig_corr.update_layout(height=680, paper_bgcolor="white")
-    st.plotly_chart(fig_corr, use_container_width=True)
+    apply_teal_plotly_layout(fig_corr, height=760)
+    fig_corr.update_xaxes(tickangle=-45, tickfont={"size": 11, "color": "#0B3F46"})
+    fig_corr.update_yaxes(tickfont={"size": 11, "color": "#0B3F46"})
+    with st.container(key="eda_card_corr"):
+        st.plotly_chart(fig_corr, use_container_width=True, theme=None, config={"displayModeBar": False})
 
 
 def render_evaluation_tab(artifacts: tuple[Any, Any, dict[str, Any]] | None) -> None:
-    """Render Tab 3: Model Evaluation and Methodology strictly from metrics.json."""
-    render_disclaimer()
-    render_meaning_callout()
+    """Render Tab 3: Model Evaluation & Methodology strictly from metrics.json."""
+    render_disclaimer_strip(MANDATORY_DISCLAIMER)
 
     if artifacts is None:
         render_missing_models_message()
@@ -832,7 +633,6 @@ def render_evaluation_tab(artifacts: tuple[Any, Any, dict[str, Any]] | None) -> 
     ds = metrics["dataset"]
     cal_chk = metrics["calibration_check"]
 
-    st.markdown("### Model Comparison (5-Fold CV & Untouched Test Set)")
     rows = []
     for model_name in cv_res:
         cv_m = cv_res[model_name]
@@ -854,26 +654,30 @@ def render_evaluation_tab(artifacts: tuple[Any, Any, dict[str, Any]] | None) -> 
                 "Accuracy*": f"{te_m['accuracy_caveat']:.4f}",
             }
         )
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-    st.caption(
-        f"*Accuracy caveat: With {ds['test_prevalence'] * 100:.1f}% positive prevalence, "
-        f"a trivial 'always negative' classifier scores {(1 - ds['test_prevalence']) * 100:.1f}% accuracy. "
-        "Screening quality is evaluated using ROC-AUC, PR-AUC, Recall, F2, and Brier score."
-    )
 
-    # ROC & PR Curves
+    with st.container(key="eval_card_table"):
+        st.markdown("<h2>Model comparison (5-fold CV & untouched test set)</h2>", unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.markdown(
+            f'<div class="muted" style="margin-top:8px">*Accuracy caveat: With {ds["test_prevalence"] * 100:.1f}% positive prevalence, '
+            f'a trivial "always negative" classifier scores {(1 - ds["test_prevalence"]) * 100:.1f}% accuracy. '
+            "Screening quality is evaluated using ROC-AUC, PR-AUC, Recall, F2, and Brier score.</div>",
+            unsafe_allow_html=True,
+        )
+
+    # ROC & PR Curves (teal palette)
     model_colors = {
-        "Logistic Regression": PALETTE["muted"],
-        "Random Forest": PALETTE["low_text"],
-        "XGBoost": PALETTE["accent"],
+        "Logistic Regression": TEAL_PLOTLY_PALETTE[1],
+        "Random Forest": TEAL_PLOTLY_PALETTE[3],
+        "XGBoost": TEAL_PLOTLY_PALETTE[4],
     }
     fig_roc = go.Figure()
     fig_pr = go.Figure()
     for model_name, c_data in curves.items():
         auc_val = test_res[model_name]["roc_auc"]
         pr_val = test_res[model_name]["pr_auc"]
-        width = 3 if model_name == selected else 1.8
-        color = model_colors.get(model_name, PALETTE["accent"])
+        width = 3.2 if model_name == selected else 2.0
+        color = model_colors.get(model_name, TEAL_PLOTLY_PALETTE[3])
         fig_roc.add_trace(
             go.Scatter(
                 x=c_data["roc"]["fpr"],
@@ -894,36 +698,39 @@ def render_evaluation_tab(artifacts: tuple[Any, Any, dict[str, Any]] | None) -> 
         )
 
     fig_roc.add_trace(
-        go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Random baseline", line={"dash": "dash", "color": "#9CA3AF"})
+        go.Scatter(
+            x=[0, 1],
+            y=[0, 1],
+            mode="lines",
+            name="Random baseline",
+            line={"dash": "dash", "color": TEAL_PLOTLY_PALETTE[0]},
+        )
     )
     fig_roc.update_layout(
-        title="ROC Curves (Untouched Test Set)",
-        xaxis_title="False Positive Rate",
-        yaxis_title="True Positive Rate (Recall)",
-        plot_bgcolor="white",
-        paper_bgcolor="white",
-        height=380,
+        title="ROC curves (untouched test set)",
+        xaxis_title="False positive rate",
+        yaxis_title="True positive rate (Recall)",
     )
+    apply_teal_plotly_layout(fig_roc, height=360)
+
     fig_pr.add_hline(
         y=ds["test_prevalence"],
         line_dash="dash",
-        line_color="#9CA3AF",
-        annotation_text=f"Baseline prevalence ({ds['test_prevalence']:.3f})",
+        line_color=TEAL_PLOTLY_PALETTE[0],
+        annotation_text=f"Baseline prevalence ({ds['test_prevalence']:.3f})", annotation_font_color="#105F68",
     )
     fig_pr.update_layout(
-        title="Precision-Recall Curves (Untouched Test Set)",
+        title="Precision-recall curves (untouched test set)",
         xaxis_title="Recall",
         yaxis_title="Precision",
-        plot_bgcolor="white",
-        paper_bgcolor="white",
-        height=380,
     )
+    apply_teal_plotly_layout(fig_pr, height=360)
 
-    c_roc, c_pr = st.columns(2)
-    with c_roc:
-        st.plotly_chart(fig_roc, use_container_width=True)
-    with c_pr:
-        st.plotly_chart(fig_pr, use_container_width=True)
+    with st.container(key="cc_grid2_eval1"):
+        with st.container(key="eval_card_roc"):
+            st.plotly_chart(fig_roc, use_container_width=True, theme=None, config={"displayModeBar": False})
+        with st.container(key="eval_card_pr"):
+            st.plotly_chart(fig_pr, use_container_width=True, theme=None, config={"displayModeBar": False})
 
     # Confusion Matrix & Calibration Curve
     sel_cm = test_res[selected]["confusion_matrix"]
@@ -932,10 +739,11 @@ def render_evaluation_tab(artifacts: tuple[Any, Any, dict[str, Any]] | None) -> 
         x=["Predicted Low", "Predicted Elevated"],
         y=["Actual Negative (0)", "Actual Positive (1)"],
         text_auto=",d",
-        color_continuous_scale="Blues",
-        title=f"Confusion Matrix — {selected} (Threshold = {metrics['threshold']:.3f})",
+        color_continuous_scale=["#EEF8F7"] + TEAL_PLOTLY_PALETTE,
+        title=f"Confusion matrix — {selected} (threshold = {metrics['threshold']:.3f})",
     )
-    fig_cm.update_layout(height=360, paper_bgcolor="white", coloraxis_showscale=False)
+    fig_cm.update_layout(coloraxis_showscale=False)
+    apply_teal_plotly_layout(fig_cm, height=350)
 
     rel_data = curves[selected]["reliability"]
     fig_cal = go.Figure()
@@ -945,34 +753,39 @@ def render_evaluation_tab(artifacts: tuple[Any, Any, dict[str, Any]] | None) -> 
             y=rel_data["prob_true"],
             mode="lines+markers",
             name=f"{selected} ({metrics['calibration_method']})",
-            line={"color": PALETTE["accent"], "width": 2.5},
-            marker={"size": 8},
+            line={"color": TEAL_PLOTLY_PALETTE[4], "width": 2.8},
+            marker={"size": 8, "color": TEAL_PLOTLY_PALETTE[3]},
         )
     )
     fig_cal.add_trace(
-        go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Perfect calibration", line={"dash": "dash", "color": "#9CA3AF"})
+        go.Scatter(
+            x=[0, 1],
+            y=[0, 1],
+            mode="lines",
+            name="Perfect calibration",
+            line={"dash": "dash", "color": TEAL_PLOTLY_PALETTE[1]},
+        )
     )
     fig_cal.update_layout(
-        title="Calibration (Reliability) Curve on Test Set",
-        xaxis_title="Mean Predicted Probability",
-        yaxis_title="Observed Positive Fraction",
-        plot_bgcolor="white",
-        paper_bgcolor="white",
-        height=360,
+        title="Calibration (reliability) curve on test set",
+        xaxis_title="Mean predicted probability",
+        yaxis_title="Observed positive fraction",
     )
+    apply_teal_plotly_layout(fig_cal, height=350)
 
-    c_cm, c_cal = st.columns(2)
-    with c_cm:
-        st.plotly_chart(fig_cm, use_container_width=True)
-    with c_cal:
-        st.plotly_chart(fig_cal, use_container_width=True)
-        status_label = "PASS" if cal_chk["within_1_5_pp"] else "WARNING"
-        st.caption(
-            f"Calibration check ({status_label}): Mean test predicted probability = "
-            f"**{cal_chk['mean_test_prob'] * 100:.2f}%** vs. test prevalence = "
-            f"**{cal_chk['test_prevalence'] * 100:.2f}%** "
-            f"(difference = {cal_chk['diff_percentage_points']:.2f} pp; target <= 1.50 pp)."
-        )
+    status_label = "PASS" if cal_chk["within_1_5_pp"] else "WARNING"
+    with st.container(key="cc_grid2_eval2"):
+        with st.container(key="eval_card_cm"):
+            st.plotly_chart(fig_cm, use_container_width=True, theme=None, config={"displayModeBar": False})
+        with st.container(key="eval_card_cal"):
+            st.plotly_chart(fig_cal, use_container_width=True, theme=None, config={"displayModeBar": False})
+            st.markdown(
+                f'<div class="muted">Calibration check (<b>{status_label}</b>): Mean test predicted probability = '
+                f'<b>{cal_chk["mean_test_prob"] * 100:.2f}%</b> vs. test prevalence = '
+                f'<b>{cal_chk["test_prevalence"] * 100:.2f}%</b> '
+                f'(difference = {cal_chk["diff_percentage_points"]:.2f} pp; target &le; 1.50 pp).</div>',
+                unsafe_allow_html=True,
+            )
 
     # Feature Importances
     imp_df = pd.DataFrame(metrics["feature_importances"][:15]).iloc[::-1]
@@ -981,68 +794,74 @@ def render_evaluation_tab(artifacts: tuple[Any, Any, dict[str, Any]] | None) -> 
         x="importance",
         y="label",
         orientation="h",
-        title=f"Top Global Feature Importances — {selected}",
-        labels={"importance": "Normalized Importance", "label": "Feature"},
-        color_discrete_sequence=[PALETTE["accent"]],
+        title=f"Top global feature importances — {selected}",
+        labels={"importance": "Normalized importance", "label": "Feature"},
+        color_discrete_sequence=[TEAL_PLOTLY_PALETTE[3]],
     )
-    fig_imp.update_layout(plot_bgcolor="white", paper_bgcolor="white", height=460)
-    st.plotly_chart(fig_imp, use_container_width=True)
+    apply_teal_plotly_layout(fig_imp, height=440)
+    with st.container(key="eval_card_imp"):
+        st.plotly_chart(fig_imp, use_container_width=True, theme=None, config={"displayModeBar": False})
 
     # Methodology & Limitations
-    m_col, l_col = st.columns(2)
-    with m_col:
-        with st.container(border=True):
-            st.markdown("### Methodology")
-            fe_status = "Kept" if metrics["use_engineered_features"] else "Dropped (< 0.002 CV ROC-AUC gain)"
+    fe_status = "Kept" if metrics["use_engineered_features"] else "Dropped (< 0.002 CV ROC-AUC gain)"
+    with st.container(key="cc_grid2_eval3"):
+        with st.container(key="eval_card_method"):
+            st.markdown("<h2>Methodology</h2>", unsafe_allow_html=True)
             st.markdown(
                 f"""
                 - **Dataset:** CDC BRFSS 2015 Heart Disease Health Indicators (**{ds['n_rows']:,}** rows, **{ds['n_features']}** input features, **{ds['prevalence'] * 100:.2f}%** positive prevalence).
-                - **Duplicate rows:** **{ds['n_duplicates']:,}** exact duplicate rows were detected and **retained** (as distinct survey respondents can share identical answers; note that identical profiles can appear in both train and test splits).
-                - **Data splits:** Stratified 80/20 train/test split (**{ds['train_rows']:,}** train / **{ds['test_rows']:,}** untouched test). Training split was subdivided 75/25 (**{ds['fit_rows']:,}** fit / **{ds['cal_rows']:,}** calibration).
-                - **Imbalance handling:** Class weighting (`class_weight='balanced'` / `scale_pos_weight`) only; SMOTE was avoided to prevent runtime overhead and leakage.
+                - **Duplicate rows:** **{ds['n_duplicates']:,}** exact duplicate rows were detected and **retained** (distinct respondents can share answers).
+                - **Data splits:** Stratified 80/20 train/test split (**{ds['train_rows']:,}** train / **{ds['test_rows']:,}** untouched test); train split subdivided 75/25 (**{ds['fit_rows']:,}** fit / **{ds['cal_rows']:,}** calibration).
+                - **Imbalance handling:** Class weighting (`class_weight='balanced'` / `scale_pos_weight`) only; SMOTE avoided to prevent overhead and leakage.
                 - **Engineered features check:** {fe_status}.
                 - **Calibration & threshold:** **{metrics['calibration_method'].capitalize()}** calibration on the held-out calibration split, followed by **F2-maximizing threshold** selection (**{metrics['threshold']:.3f}**) to prioritize recall.
                 - **Reproducibility:** `random_state = {metrics['random_state']}`.
                 """
             )
-
-    with l_col:
-        with st.container(border=True):
-            st.markdown("### Limitations & Ethical Considerations")
+        with st.container(key="eval_card_limits"):
+            st.markdown("<h2>Limitations & ethical considerations</h2>", unsafe_allow_html=True)
             st.markdown(
                 """
-                - **Self-reported 2015 survey data:** All variables and outcomes rely on telephone survey self-reports from 2015, which are subject to recall bias and demographic shifts.
-                - **History, not future risk:** The target indicates *past or existing* self-reported coronary heart disease or heart attack, not future incident prediction.
-                - **Reverse-causality / consequence inputs:** `Stroke`, `DiffWalk`, `GenHlth`, and `PhysHlth` can be consequences of heart disease rather than upstream risk factors.
-                - **Associations, not causal effects:** Model weights and what-if comparisons reflect statistical correlations in the survey cohort, not clinical treatment effects.
-                - **Fairness & socioeconomic variables:** `Income`, `Education`, and `Sex` are retained because they are part of the BRFSS 2015 benchmark schema; socioeconomic disparities in healthcare access and diagnosis rates can influence predictions.
-                - **Not clinically validated:** This academic prototype has not undergone prospective clinical validation and must not guide medical decisions.
+                - **Self-reported 2015 survey data:** Subject to recall bias and demographic shifts since 2015.
+                - **History, not future risk:** Models *past or existing* self-reported coronary heart disease or heart attack, not future incident prediction.
+                - **Reverse-causality / consequence inputs:** `Stroke`, `DiffWalk`, `GenHlth`, and `PhysHlth` can be consequences of heart disease rather than causes.
+                - **Associations, not causal effects:** Model weights and what-if comparisons reflect survey cohort correlations, not clinical treatment effects.
+                - **Fairness & socioeconomic variables:** `Income`, `Education`, and `Sex` are retained per the BRFSS 2015 schema; access disparities can influence predictions.
+                - **Not clinically validated:** Academic prototype only; must not guide medical decisions.
                 """
             )
 
 
 def main() -> None:
     """Application entrypoint."""
-    inject_custom_css()
+    init_profile_state()
+    active_tab = st.session_state["active_tab"]
+    inject_theme_css(active_tab)
+    render_leaves()
+
     artifacts = load_artifacts()
 
-    st.markdown("## CardioCheck AI")
-    st.caption("Lifestyle-based cardiovascular screening prototype trained on CDC BRFSS 2015 indicators.")
+    with st.container(key="cc_frame"):
+        with st.container(key="cc_side"):
+            st.markdown(SIDE_LOGO_SVG, unsafe_allow_html=True)
+            st.button("Predictor", key="nav_predictor", on_click=set_active_tab, args=("predictor",))
+            st.button("Insights", key="nav_insights", on_click=set_active_tab, args=("insights",))
+            st.button("Evaluation", key="nav_evaluation", on_click=set_active_tab, args=("evaluation",))
 
-    tab1, tab2, tab3 = st.tabs(
-        [
-            "Risk Predictor",
-            "Dataset Insights (EDA)",
-            "Model Evaluation & Methodology",
-        ]
-    )
+        with st.container(key="cc_main"):
+            with st.container(key="cc_mobilenav"):
+                st.button("Predictor", key="mnav_predictor", on_click=set_active_tab, args=("predictor",))
+                st.button("Insights", key="mnav_insights", on_click=set_active_tab, args=("insights",))
+                st.button("Evaluation", key="mnav_evaluation", on_click=set_active_tab, args=("evaluation",))
 
-    with tab1:
-        render_predictor_tab(artifacts)
-    with tab2:
-        render_eda_tab()
-    with tab3:
-        render_evaluation_tab(artifacts)
+            render_header()
+
+            if active_tab == "predictor":
+                render_predictor_tab(artifacts)
+            elif active_tab == "insights":
+                render_eda_tab()
+            else:
+                render_evaluation_tab(artifacts)
 
 
 if __name__ == "__main__":
